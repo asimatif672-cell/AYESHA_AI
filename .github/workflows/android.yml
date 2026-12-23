@@ -1,0 +1,55 @@
+name: Build AYESHA AI APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack project ZIP if uploaded as ZIP
+        run: |
+          if [ ! -f main.py ]; then unzip -o ./*.zip -x '.github/*'; fi
+          test -f main.py && test -f buildozer.spec && test -f font.ttf
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: System dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip build-essential autoconf automake libtool libltdl-dev \
+            pkg-config cmake zlib1g-dev libncurses-dev libffi-dev libssl-dev
+          pip install buildozer==1.6.0 cython==3.0.12 setuptools
+      - name: Android SDK, Build Tools, NDK, AIDL
+        run: |
+          SDK="$HOME/android-sdk"
+          TOOLS="$ANDROID_HOME/cmdline-tools/latest/bin"
+          mkdir -p "$SDK/tools/bin"
+          yes | "$TOOLS/sdkmanager" --sdk_root="$SDK" --licenses >/dev/null || true
+          "$TOOLS/sdkmanager" --sdk_root="$SDK" "platform-tools" "platforms;android-33" \
+            "build-tools;34.0.0" "ndk;28.2.13676358"
+          ln -sf "$(readlink -f "$TOOLS/sdkmanager")" "$SDK/tools/bin/sdkmanager"
+          test -x "$SDK/build-tools/34.0.0/aidl"
+          echo "APP_ANDROID_SDK_PATH=$SDK" >> "$GITHUB_ENV"
+          echo "APP_ANDROID_NDK_PATH=$SDK/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "BT=$SDK/build-tools/34.0.0" >> "$GITHUB_ENV"
+      - name: Build debug APK
+        run: buildozer android debug
+      - name: Verify APK
+        run: |
+          APK=$(ls bin/*.apk | head -1)
+          "$BT/apksigner" verify --verbose "$APK"
+          "$BT/zipalign" -c 4 "$APK"
+          "$BT/aapt" dump badging "$APK" | tee badging.txt
+          grep -q "package: name='com.adey.ayeshaai'" badging.txt
+          grep -q "native-code: 'arm64-v8a'" badging.txt
+          sha256sum "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ayesha-ai-debug-apk
+          path: bin/*.apk
+          if-no-files-found: error
