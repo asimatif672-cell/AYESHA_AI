@@ -23,25 +23,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git zip unzip build-essential autoconf automake libtool libltdl-dev pkg-config cmake zlib1g-dev libncurses-dev libffi-dev libssl-dev
           pip install buildozer==1.6.0 cython==0.29.36 setuptools
-      - name: Android SDK, Build Tools, NDK, AIDL
+      - name: Preinstall Android build-tools into buildozer SDK
         run: |
-          SDK="$HOME/android-sdk"
+          BSDK="$HOME/.buildozer/android/platform/android-sdk"
           TOOLS="$ANDROID_HOME/cmdline-tools/latest/bin"
-          mkdir -p "$SDK/tools/bin"
-          yes | "$TOOLS/sdkmanager" --sdk_root="$SDK" --licenses >/dev/null || true
-          "$TOOLS/sdkmanager" --sdk_root="$SDK" "platform-tools" "platforms;android-33" "build-tools;34.0.0" "ndk;28.2.13676358"
-          ln -sf "$(readlink -f "$TOOLS/sdkmanager")" "$SDK/tools/bin/sdkmanager"
-          test -x "$SDK/build-tools/34.0.0/aidl"
-          echo "ANDROIDSDK=$SDK" >> "$GITHUB_ENV"
-          echo "ANDROIDNDK=$SDK/ndk/28.2.13676358" >> "$GITHUB_ENV"
-          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-          echo "BT=$SDK/build-tools/34.0.0" >> "$GITHUB_ENV"
+          mkdir -p "$BSDK"
+          yes | "$TOOLS/sdkmanager" --sdk_root="$BSDK" --licenses >/dev/null || true
+          "$TOOLS/sdkmanager" --sdk_root="$BSDK" "platform-tools" "platforms;android-33" "build-tools;34.0.0"
+          test -x "$BSDK/build-tools/34.0.0/aidl"
+          echo "BT=$BSDK/build-tools/34.0.0" >> "$GITHUB_ENV"
       - name: Build debug APK
-        run: |
-          export PATH="$BT:$PATH"
-          aidl --version || true
-          buildozer android debug
+        run: yes | buildozer android debug
       - name: Verify APK
         run: |
           APK=$(ls bin/*.apk | head -1)
