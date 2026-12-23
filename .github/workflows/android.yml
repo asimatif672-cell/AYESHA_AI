@@ -32,11 +32,16 @@ jobs:
           "$TOOLS/sdkmanager" --sdk_root="$SDK" "platform-tools" "platforms;android-33" "build-tools;34.0.0" "ndk;28.2.13676358"
           ln -sf "$(readlink -f "$TOOLS/sdkmanager")" "$SDK/tools/bin/sdkmanager"
           test -x "$SDK/build-tools/34.0.0/aidl"
-          echo "APP_ANDROID_SDK_PATH=$SDK" >> "$GITHUB_ENV"
-          echo "APP_ANDROID_NDK_PATH=$SDK/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROIDSDK=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROIDNDK=$SDK/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           echo "BT=$SDK/build-tools/34.0.0" >> "$GITHUB_ENV"
       - name: Build debug APK
-        run: buildozer android debug
+        run: |
+          export PATH="$BT:$PATH"
+          aidl --version || true
+          buildozer android debug
       - name: Verify APK
         run: |
           APK=$(ls bin/*.apk | head -1)
